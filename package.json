@@ -1,0 +1,32 @@
+{
+  "name": "home-work-17",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "type": "module",
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "check-types": "turbo check-types",
+    "dev:web": "turbo -F web dev",
+    "dev:server": "turbo -F server dev",
+    "db:push": "turbo -F @home-work-17/db db:push",
+    "db:studio": "turbo -F @home-work-17/db db:studio",
+    "db:generate": "turbo -F @home-work-17/db db:generate",
+    "db:migrate": "turbo -F @home-work-17/db db:migrate"
+  },
+  "dependencies": {
+    "@home-work-17/env": "workspace:*",
+    "dotenv": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@home-work-17/config": "workspace:*",
+    "@types/node": "^22.13.14",
+    "turbo": "^2.8.12",
+    "typescript": "^5"
+  },
+  "packageManager": "pnpm@10.30.3"
+}

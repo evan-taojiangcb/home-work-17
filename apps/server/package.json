@@ -1,0 +1,33 @@
+{
+  "name": "server",
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "build": "tsdown",
+    "check-types": "tsc -b",
+    "compile": "bun build --compile --minify --sourcemap --bytecode ./src/index.ts --outfile server",
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.mjs"
+  },
+  "dependencies": {
+    "@home-work-17/api": "workspace:*",
+    "@home-work-17/db": "workspace:*",
+    "@home-work-17/env": "workspace:*",
+    "@hono/node-server": "^1.14.4",
+    "@hono/trpc-server": "^0.4.0",
+    "@trpc/server": "catalog:",
+    "dotenv": "catalog:",
+    "hono": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@home-work-17/config": "workspace:*",
+    "@types/node": "^22.13.14",
+    "tsdown": "^0.16.5",
+    "tsx": "^4.19.2",
+    "typescript": "^5"
+  },
+  "trustedDependencies": [
+    "supabase"
+  ]
+}

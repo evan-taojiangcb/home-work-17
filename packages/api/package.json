@@ -1,0 +1,26 @@
+{
+  "name": "@home-work-17/api",
+  "type": "module",
+  "exports": {
+    ".": {
+      "default": "./src/index.ts"
+    },
+    "./*": {
+      "default": "./src/*.ts"
+    }
+  },
+  "scripts": {},
+  "dependencies": {
+    "@home-work-17/db": "workspace:*",
+    "@home-work-17/env": "workspace:*",
+    "@trpc/client": "catalog:",
+    "@trpc/server": "catalog:",
+    "dotenv": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@home-work-17/config": "workspace:*",
+    "hono": "catalog:",
+    "typescript": "^5"
+  }
+}
