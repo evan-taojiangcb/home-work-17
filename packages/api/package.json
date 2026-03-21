@@ -16,7 +16,9 @@
     "@trpc/client": "catalog:",
     "@trpc/server": "catalog:",
     "dotenv": "catalog:",
+    "drizzle-orm": "catalog:",
     "zod": "catalog:"
+    
   },
   "devDependencies": {
     "@home-work-17/config": "workspace:*",

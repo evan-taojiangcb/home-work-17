@@ -1,0 +1,97 @@
+# ─────────────────────────────────────────────────────────────────
+# template.yaml = SAM 模板，描述「要在 AWS 上创建哪些资源」
+# 执行 sam deploy 时，AWS CloudFormation 读取这个文件并自动创建/更新资源
+# ─────────────────────────────────────────────────────────────────
+
+# 固定写法，声明这是 CloudFormation 模板
+AWSTemplateFormatVersion: '2010-09-09'
+# 告诉 CloudFormation 启用 SAM 扩展语法（否则不认识 AWS::Serverless::Function）
+Transform: AWS::Serverless-2016-10-31
+Description: home-work-17 Hono API on Lambda + 已有 VPC
+
+# ─── Parameters：部署时从外部传入的变量 ───────────────────────────
+# 好处：敏感信息（密码）不写死在文件里，由 sam deploy --parameter-overrides 传入
+Parameters:
+  DatabaseUrl:
+    Type: String
+    Description: PostgreSQL 连接字符串
+    NoEcho: true          # 部署日志里不显示这个值（防止密码泄露）
+  CorsOrigin:
+    Type: String
+    Description: 前端域名，如 http://localhost:5174 或 https://example.com
+
+# ─── Globals：所有 Lambda 函数的默认配置 ─────────────────────────
+# 写在这里就不用在每个 Function 下重复写
+Globals:
+  Function:
+    Timeout: 30           # Lambda 最长执行时间（秒），超过则报超时错误
+    MemorySize: 256       # 内存大小（MB），内存越大 CPU 也越快，但越贵
+    Runtime: nodejs20.x  # 运行环境：Node.js 20
+    Architectures:
+      - x86_64            # CPU 架构，x86_64 兼容性最好
+    Environment:
+      Variables:          # 注入到 Lambda 的环境变量，代码里 process.env.xxx 读取
+        NODE_ENV: production
+        DATABASE_URL: !Ref DatabaseUrl   # !Ref 表示引用上面 Parameters 里的 DatabaseUrl
+        CORS_ORIGIN: !Ref CorsOrigin     # !Ref 表示引用上面 Parameters 里的 CorsOrigin
+
+# ─── Resources：要创建的 AWS 资源 ────────────────────────────────
+Resources:
+
+  # ── 资源1：API Gateway（公网入口） ──────────────────────────────
+  # 作用：提供一个公网可访问的 HTTPS 地址，用户请求先到这里，再转发给 Lambda
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:                 # 跨域配置，前端从不同域名调接口时需要
+        AllowOrigins:
+          - !Ref CorsOrigin              # 只允许前端域名跨域，其他域名的请求会被浏览器拦截
+        AllowMethods:
+          - GET
+          - POST
+          - OPTIONS                      # OPTIONS 是浏览器跨域预检请求，必须允许
+        AllowHeaders:
+          - Content-Type
+
+  # ── 资源2：Lambda 函数（实际执行代码的地方） ─────────────────────
+  # 作用：运行打包好的 Hono 服务，处理 API Gateway 转发来的请求
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: home-work-17-api    # Lambda 函数在 AWS 控制台显示的名字
+      Handler: index.handler            # 入口文件.导出的函数名，对应 dist/index.mjs 里的 export const handler
+      CodeUri: apps/server/dist/        # 打包产物目录，sam build 会把这里的文件上传到 S3 再部署
+      # VpcConfig：把 Lambda 放入已手动创建的 VPC 私有子网里
+      # 这样 Lambda 和 RDS 在同一 VPC，可以内网直连数据库
+      VpcConfig:
+        SubnetIds:
+          - subnet-0038baf85a0fa4595    # private-subnet-1 (ap-northeast-1a)
+          - subnet-059f9c42a1296c236    # private-subnet-2 (ap-northeast-1c)
+                                        # 必须 2 个不同 AZ，Lambda 高可用要求
+        SecurityGroupIds:
+          - sg-0400d2d939f7224cf        # lambda-sg：允许所有出站，无入站规则
+      # Events：什么事件会触发这个 Lambda 执行
+      Events:
+        ApiRoot:                        # 事件名（自定义，随意起）
+          Type: HttpApi                 # 触发类型：HTTP API Gateway
+          Properties:
+            ApiId: !Ref HttpApi        # 关联上面定义的 HttpApi
+            Path: /                    # 匹配根路径 /
+            Method: ANY                # 匹配任意 HTTP 方法（GET/POST/DELETE...）
+        ApiProxy:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /{proxy+}            # 匹配所有子路径，如 /trpc/github.list
+            Method: ANY
+
+# ─── Outputs：部署完成后打印到终端的信息 ─────────────────────────
+# 不会创建资源，只是把有用的信息显示出来方便你复制
+Outputs:
+  ApiUrl:
+    Description: API Gateway 地址（填入前端 VITE_SERVER_URL）
+    # !Sub 是字符串插值，${HttpApi} 会替换成 HttpApi 资源的实际 ID
+    Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com"
+  FunctionName:
+    Description: Lambda 函数名
+    Value: !Ref ApiFunction

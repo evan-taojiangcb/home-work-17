@@ -1,0 +1,11 @@
+{
+    "chat.tools.terminal.autoApprove": {
+        "pnpm": true,
+        "aws": true,
+        "q": true,
+        "/^aws lambda list-functions --region ap-northeast-1 --no-cli-pager 2>&1 \\| python3 -c \"import sys,json; data=json\\.load\\(sys\\.stdin\\); \\[print\\(f\\['FunctionName'\\]\\) for f in data\\['Functions'\\]\\]\"$/": {
+            "approve": true,
+            "matchCommandLine": true
+        }
+    }
+}

@@ -1,0 +1,75 @@
+name: Deploy to AWS
+
+# 触发条件：push 到 main 分支时自动执行
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    name: Build & Deploy
+    runs-on: ubuntu-latest
+
+    steps:
+      # ── 1. 拉取代码 ──────────────────────────────────────────────
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # ── 2. 安装 Node.js 和 pnpm ──────────────────────────────────
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # ── 3. 配置 AWS 凭证（从 GitHub Secrets 读取）────────────────
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ap-northeast-1
+
+      # ── 4. 安装 SAM CLI ───────────────────────────────────────────
+      - name: Setup SAM CLI
+        uses: aws-actions/setup-sam@v2
+
+      # ── 5. 打包后端（Hono → dist/） ───────────────────────────────
+      - name: Build server
+        run: pnpm --filter server build
+
+      # ── 6. SAM 构建 ───────────────────────────────────────────────
+      - name: SAM build
+        run: sam build
+
+      # ── 7. SAM 部署后端到 Lambda ──────────────────────────────────
+      - name: SAM deploy (backend)
+        run: |
+          sam deploy \
+            --no-confirm-changeset \
+            --no-fail-on-empty-changeset \
+            --parameter-overrides \
+              "DatabaseUrl=${{ secrets.DATABASE_URL }}" \
+              "CorsOrigin=${{ secrets.CORS_ORIGIN }}"
+
+      # ── 8. 打包前端（React → build/client/） ─────────────────────
+      - name: Build web
+        run: pnpm --filter web build
+        env:
+          # 生产环境的 API 地址，指向 Lambda
+          VITE_SERVER_URL: https://2f71hizh6d.execute-api.ap-northeast-1.amazonaws.com
+
+      # ── 9. 上传前端到 S3 ─────────────────────────────────────────
+      - name: Deploy web to S3
+        run: |
+          aws s3 sync apps/web/build/client/ s3://home-work-17-web/ \
+            --delete \
+            --cache-control "public, max-age=31536000, immutable"
+
+

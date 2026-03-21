@@ -1,0 +1,10 @@
+version = 0.1
+
+[default.deploy.parameters]
+stack_name        = "home-work-17"
+resolve_s3        = true
+s3_prefix         = "home-work-17"
+region            = "ap-northeast-1"
+confirm_changeset = false
+capabilities      = "CAPABILITY_IAM"
+# DatabaseUrl 和 CorsOrigin 在部署时通过命令行传入，不写在这里（避免密码提交到 git）
